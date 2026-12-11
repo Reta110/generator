@@ -1,0 +1,7 @@
+venv/
+.env
+output/
+temp/
+.history
+__pycache__
+.DS_Store
