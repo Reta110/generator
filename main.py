@@ -3,8 +3,8 @@ import time
 import pandas as pd
 
 from tts_engine import run_tts
-from media_fetcher import fetch_video
-from video_builder import build_video
+from media_fetcher import fetch_videos
+from video_builder import build_multi_segment_video
 
 
 def _cleanup_files(paths: list[str]) -> None:
@@ -27,7 +27,8 @@ def process_batch(csv_path: str = "data.csv", output_dir: str = "output", temp_d
     print(f"Iniciando procesamiento de {total} videos desde {csv_path}...\n")
 
     for index, row in df.iterrows():
-        video_id = str(row["id"]).strip()
+        date_timestamp = int(time.time())
+        video_id = f"{date_timestamp}_{index}"
         text = str(row["texto"]).strip()
         keyword = str(row["keyword"]).strip()
 
@@ -39,19 +40,19 @@ def process_batch(csv_path: str = "data.csv", output_dir: str = "output", temp_d
         start_time = time.time()
         audio_path = os.path.join(temp_dir, f"audio_{video_id}.mp3")
         srt_path = os.path.join(temp_dir, f"subs_{video_id}.srt")
-        bg_path = os.path.join(temp_dir, f"bg_{video_id}.mp4")
+        bg_paths: list[str] = []
 
         try:
             print(f"[{index + 1}/{total}] Procesando video_{video_id} (keyword: '{keyword}')...")
-            run_tts(text, audio_path, srt_path)
-            fetch_video(keyword, bg_path)
-            build_video(bg_path, audio_path, srt_path, output_path)
+            segment_durations = run_tts(text, audio_path, srt_path)
+            bg_paths = fetch_videos(keyword, len(segment_durations), temp_dir, prefix=f"bg_{video_id}")
+            build_multi_segment_video(bg_paths, segment_durations, audio_path, srt_path, output_path)
             elapsed = time.time() - start_time
-            print(f"  -> Listo: {output_path} ({elapsed:.2f}s)")
+            print(f"  -> Listo: {output_path} ({len(segment_durations)} segmentos, {elapsed:.2f}s)")
         except Exception as exc:
             print(f"  -> ERROR en video_{video_id}: {exc}")
         finally:
-            _cleanup_files([audio_path, srt_path, bg_path])
+            _cleanup_files([audio_path, srt_path, *bg_paths])
 
 
 if __name__ == "__main__":
