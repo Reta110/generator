@@ -4,6 +4,13 @@ import subprocess
 import imageio_ffmpeg
 
 
+IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
+
+
+def _is_image(path: str) -> bool:
+    return os.path.splitext(path)[1].lower() in IMAGE_EXTENSIONS
+
+
 def _get_ffmpeg_exe() -> str:
     return shutil.which("ffmpeg") or imageio_ffmpeg.get_ffmpeg_exe()
 
@@ -26,11 +33,11 @@ def build_video(
         "OutlineColour=&H00000000,Outline=2,Shadow=1,Alignment=2,MarginV=60'"
     )
 
+    loop_args = ["-loop", "1"] if _is_image(video_path) else ["-stream_loop", "-1"]
     cmd = [
         _get_ffmpeg_exe(),
         "-y",
-        "-stream_loop",
-        "-1",
+        *loop_args,
         "-i",
         video_path,
         "-i",
@@ -89,7 +96,8 @@ def build_multi_segment_video(
         # Add overlap for xfade on all clips except the last
         clip_dur = dur + (td if i < n - 1 else 0.0)
         clip_durations.append(clip_dur)
-        cmd.extend(["-stream_loop", "-1", "-t", f"{clip_dur:.3f}", "-i", vpath])
+        loop_args = ["-loop", "1"] if _is_image(vpath) else ["-stream_loop", "-1"]
+        cmd.extend([*loop_args, "-t", f"{clip_dur:.3f}", "-i", vpath])
         filter_parts.append(
             f"[{i}:v]scale=1080:1920:force_original_aspect_ratio=increase,"
             f"crop=1080:1920,fps=30,setsar=1,format=yuv420p[v{i}]"
